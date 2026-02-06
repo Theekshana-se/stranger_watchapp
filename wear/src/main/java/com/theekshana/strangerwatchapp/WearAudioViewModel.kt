@@ -50,6 +50,7 @@ class WearAudioViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     override fun onAudioLevel(rms: Float, peak: Float) {
+        android.util.Log.v("WearAudioViewModel", "Audio Level - RMS: $rms, Peak: $peak")
         val low = rms < MIC_LOW_RMS && peak < MIC_LOW_PEAK
         lowLevelStreak = if (low) lowLevelStreak + 1 else 0
         val error =
@@ -63,7 +64,12 @@ class WearAudioViewModel(application: Application) : AndroidViewModel(applicatio
 
     override fun onResult(resultBundle: AudioClassifierHelper.ResultBundle) {
         val categories = extractCategories(resultBundle)
+        // Log top 3 raw results
+        val top3 = categories.sortedByDescending { it.score() }.take(3)
+        android.util.Log.d("WearAudioViewModel", "Raw Top 3: ${top3.joinToString { "${it.categoryName()}=${it.score()}" }}")
+
         val chosen = chooseTopCategory(categories)
+        android.util.Log.d("WearAudioViewModel", "Result: ${chosen?.categoryName()} ${chosen?.score()}")
         val nextCount = _uiState.value.updateCount + 1
         _uiState.value = UiState(
             topLabel = chosen?.categoryName() ?: "Listening…",

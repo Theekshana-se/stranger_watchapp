@@ -197,7 +197,7 @@ class AudioClassifierHelper(
         const val YAMNET_MODEL = "yamnet.tflite"
 
         private const val SAMPLING_RATE_IN_HZ = 16000
-        private const val BUFFER_SIZE_FACTOR: Int = 2
+        private const val BUFFER_SIZE_FACTOR: Int = 8   // 4× larger to avoid overrun
         const val EXPECTED_INPUT_LENGTH = 0.975F
         private const val REQUIRE_INPUT_BUFFER_SIZE =
             SAMPLING_RATE_IN_HZ * EXPECTED_INPUT_LENGTH

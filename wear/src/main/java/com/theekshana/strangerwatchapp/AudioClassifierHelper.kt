@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.os.SystemClock
 import android.util.Log
 import com.google.mediapipe.tasks.audio.audioclassifier.AudioClassifier
@@ -76,11 +77,24 @@ class AudioClassifierHelper(
             audioClassifier = AudioClassifier.createFromOptions(context, options)
 
             if (runningMode == RunningMode.AUDIO_STREAM) {
-                recorder = audioClassifier!!.createAudioRecord(
-                    AudioFormat.CHANNEL_IN_DEFAULT,
-                    SAMPLING_RATE_IN_HZ,
-                    bufferSizeInBytes()
-                )
+                // Manually create AudioRecord with MIC source to ensure we capture input
+                try {
+                    recorder = AudioRecord(
+                        MediaRecorder.AudioSource.MIC,
+                        SAMPLING_RATE_IN_HZ,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_FLOAT,
+                        bufferSizeInBytes()
+                    )
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to create AudioRecord with MIC source: ${e.message}")
+                    // Fallback to MediaPipe helper if manual creation fails
+                    recorder = audioClassifier!!.createAudioRecord(
+                        AudioFormat.CHANNEL_IN_DEFAULT,
+                        SAMPLING_RATE_IN_HZ,
+                        bufferSizeInBytes()
+                    )
+                }
                 startAudioClassification()
             }
         } catch (e: IllegalStateException) {
@@ -142,6 +156,7 @@ class AudioClassifierHelper(
         try {
             Arrays.fill(audioBuffer, 0f)
             val read = readBestEffort(audioRecord, audioBuffer)
+            Log.v(TAG, "Read audio samples: $read")
             if (read < 0) {
                 restart("AudioRecord read failed: $read")
                 return
@@ -211,7 +226,7 @@ class AudioClassifierHelper(
         const val YAMNET_MODEL = "yamnet.tflite"
 
         private const val SAMPLING_RATE_IN_HZ = 16000
-        private const val BUFFER_SIZE_FACTOR: Int = 2
+        private const val BUFFER_SIZE_FACTOR: Int = 8   // 4× larger to avoid overrun
         const val EXPECTED_INPUT_LENGTH = 0.975F
         private const val MAX_READ_ATTEMPTS = 10
 
